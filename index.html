@@ -101,20 +101,19 @@
   const BATAS = 35;
   const N_ESTIMASI = [40, 50, 64, 100, 1000];
   let chart = null, dataTerakhir = null, metodeTerakhir = null;
-  let detikPerLangkah = 8e-9; // dugaan awal; diperbarui dari hasil pengukuran
+  let detikPerLangkah = 8e-9; 
 
-  // ==HELPER-AWAL==
   function sup(angka) {
     const peta = { '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','-':'⁻' };
     return String(angka).split('').map(c => peta[c]).join('');
   }
-  // 4,2 × 10²⁹ untuk bilangan sangat besar
+
   function sci(x) {
     const e = Math.floor(Math.log10(x));
     const m = x / Math.pow(10, e);
     return m.toFixed(1).replace('.', ',') + ' × 10' + sup(e);
   }
-  // 2^n − 1 persis (BigInt); disingkat bila terlalu panjang
+
   function fmtLangkah(n) {
     const s = (2n ** BigInt(n) - 1n).toString();
     if (s.length <= 15) return Number(s).toLocaleString('id-ID');
@@ -136,10 +135,9 @@
     if (tahun > 1.38e10) teks += ' (melebihi umur alam semesta)';
     return teks;
   }
-  // pembagian aman: tampilkan '-' kalau hasilnya tidak bisa dihitung
+  
   function bagi(a, b) { const v = a / b; return (isFinite(v) && b > 0) ? v.toFixed(2) : '-'; }
   function ms(v) { return v < 0.001 ? v.toFixed(6) : v < 1 ? v.toFixed(4) : v.toFixed(3); }
-  // ==HELPER-AKHIR==
 
   function bacaInput() {
     return { awal: parseInt(inpAwal.value, 10), akhir: parseInt(inpAkhir.value, 10),
@@ -172,8 +170,6 @@
     updatePerkiraan();
   }
 
-  // Membaca data/amazon_delivery.csv di browser, lalu menghitung jumlah nilai unik
-  // pada kolom Area, Weather, dan Category. Jumlah itu dipakai sebagai n.
   const FILE_DATASET = 'data/amazon_delivery.csv';
   const KOLOM_SKALA = [['Kecil', 'Area'], ['Sedang', 'Weather'], ['Besar', 'Category']];
 
@@ -232,7 +228,7 @@
       const res = await fetch(url);
       if (!res.ok) throw new Error(await res.text());
       const mentah = await res.json();
-      // server mengirim total nanodetik dari semua pengulangan; ubah ke ms per satu kali jalan
+  
       const data = mentah.map(d => ({
         n: d.n, langkah: d.langkah, benar: d.benar === 1,
         rekursif_ms: d.rek_ns / d.ulang / 1e6,
@@ -252,7 +248,6 @@
     }
   }
 
-  // waktu per langkah dari n terbesar yang baru diukur (hanya bila n cukup besar)
   function konstanta(data, metode) {
     const last = data[data.length - 1];
     return {
