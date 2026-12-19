@@ -3,10 +3,85 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"time"
 )
 
-// Dipanggil oleh halaman web: /api/ukur?awal=1&akhir=30&step=5&metode=keduanya
-// Hasilnya ditulis sebagai teks JSON (susunan data yang dibaca JavaScript).
+func cekHasil(m *menara, n, langkah int) bool {
+	var i int
+	var benar bool
+
+	benar = true
+	if langkah != hitungLangkah(n) {
+		benar = false
+	}
+	if m[0].atas != 0 || m[1].atas != 0 || m[2].atas != n {
+		benar = false
+	}
+	for i = 0; i < n && benar; i++ {
+		if m[2].isi[i] != n-i {
+			benar = false
+		}
+	}
+	return benar
+}
+
+func jumlahUlang(n int) int {
+	var ulang int
+
+	ulang = 2000000 / hitungLangkah(n)
+	if ulang < 1 {
+		ulang = 1
+	}
+	if ulang > 100000 {
+		ulang = 100000
+	}
+	return ulang
+}
+
+func ukurSemua(awal, akhir, step int, metode string, d *daftarHasil, jumlah *int) {
+	var n, r, ulang, langkah int
+	var m menara
+	var mulai time.Time
+	var h hasil
+
+	*jumlah = 0
+	for n = awal; n <= akhir; n = n + step {
+		ulang = jumlahUlang(n)
+		h.n = n
+		h.langkah = hitungLangkah(n)
+		h.ulang = ulang
+		h.rekNs = 0
+		h.iterNs = 0
+		h.benar = 1
+
+		if metode != "iteratif" {
+			mulai = time.Now()
+			for r = 0; r < ulang; r++ {
+				siapkan(&m, n)
+				langkah = hanoiRekursif(&m, n, 0, 2, 1)
+			}
+			h.rekNs = int(time.Since(mulai).Nanoseconds())
+			if !cekHasil(&m, n, langkah) {
+				h.benar = 0
+			}
+		}
+		if metode != "rekursif" {
+			mulai = time.Now()
+			for r = 0; r < ulang; r++ {
+				siapkan(&m, n)
+				langkah = hanoiIteratif(&m, n)
+			}
+			h.iterNs = int(time.Since(mulai).Nanoseconds())
+			if !cekHasil(&m, n, langkah) {
+				h.benar = 0
+			}
+		}
+
+		d[*jumlah] = h
+		*jumlah = *jumlah + 1
+	}
+}
+
 func handlerUkur(w http.ResponseWriter, r *http.Request) {
 	var awal, akhir, step, jumlah, i int
 	var metode string
@@ -37,7 +112,6 @@ func handlerUkur(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	// file di folder static/ (index.html, chart.umd.js, data/) disajikan apa adanya
 	http.Handle("/", http.FileServer(http.Dir("static")))
 	http.HandleFunc("/api/ukur", handlerUkur)
 
