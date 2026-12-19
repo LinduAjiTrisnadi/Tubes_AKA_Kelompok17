@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menara Hanoi: Rekursif vs Iteratif</title>
+<style>
+  :root { --bg:#f6f7f9; --kartu:#fff; --teks:#1d2330; --redup:#5d6678; --garis:#d9dde5; --aksen:#2563eb; --rek:#dc2626; --iter:#2563eb; --warn:#b45309; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151c; --kartu:#1b202b; --teks:#e8ebf2; --redup:#9aa3b5; --garis:#2e3544; --aksen:#6c9bff; --rek:#ff6b6b; --iter:#6c9bff; --warn:#fbbf24; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--teks); line-height:1.5; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { margin: 0 0 8px; font-size: 1.1rem; }
+  .sub { color: var(--redup); margin: 0 0 20px; }
+  .kartu { background: var(--kartu); border: 1px solid var(--garis); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .baris { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end; }
+  label.f { display:block; font-size:.85rem; color:var(--redup); margin-bottom:4px; }
+  input[type=number] { width: 100px; padding: 8px; border:1px solid var(--garis); border-radius:6px; background:var(--bg); color:var(--teks); font-size:1rem; }
+  .pilihan label { margin-right: 14px; cursor: pointer; }
+  button { padding: 9px 16px; border-radius: 6px; border: 1px solid var(--garis); background: var(--kartu); color: var(--teks); cursor: pointer; font-size:.95rem; }
+  button.utama { background: var(--aksen); border-color: var(--aksen); color: #fff; font-weight: 600; }
+  button:disabled { opacity:.5; cursor: wait; }
+  .preset { font-size:.85rem; padding:6px 10px; }
+  .catatan { font-size:.85rem; color: var(--redup); }
+  #pesan { color: var(--redup); min-height: 1.5em; margin: 8px 0 0; }
+  #perkiraan.lama { color: var(--warn); font-weight: 600; }
+  .tabel-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--garis); white-space: nowrap; }
+  th { color: var(--redup); font-weight: 600; font-size:.85rem; }
+  th:first-child, td:first-child { text-align: center; }
+  .grafik { position: relative; height: 380px; }
+  .label-estimasi { display:inline-block; font-size:.75rem; padding:2px 8px; border-radius:999px; border:1px solid var(--warn); color:var(--warn); margin-left:8px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Menara Hanoi: Rekursif vs Iteratif</h1>
+  <p class="sub">Perbandingan running time dua algoritma, keduanya berkompleksitas O(2ⁿ).</p>
+
+  <section class="kartu">
+    <div class="baris">
+      <div>
+        <label class="f">Metode</label>
+        <div class="pilihan">
+          <label><input type="radio" name="metode" value="keduanya" checked> Keduanya</label>
+          <label><input type="radio" name="metode" value="rekursif"> Rekursif</label>
+          <label><input type="radio" name="metode" value="iteratif"> Iteratif</label>
+        </div>
+      </div>
+      <div><label class="f" for="inpAwal">n awal</label><input type="number" id="inpAwal" min="1" max="35" value="1"></div>
+      <div><label class="f" for="inpAkhir">n akhir (maks 35)</label><input type="number" id="inpAkhir" min="1" max="35" value="20"></div>
+      <div><label class="f" for="inpStep">Kelipatan (step)</label><input type="number" id="inpStep" min="1" max="35" value="1"></div>
+      <button class="utama" id="btn">Jalankan</button>
+    </div>
+    <p class="catatan" id="perkiraan" style="margin:10px 0 0"></p>
+    <div style="margin-top:12px">
+      <span class="catatan">Skala gudang dari dataset Amazon Delivery:</span>
+      <div class="baris" id="presetBox" style="margin-top:6px"><span class="catatan">Membaca dataset…</span></div>
+      <p class="catatan" id="infoDataset" style="margin:8px 0 0"></p>
+    </div>
+    <p id="pesan"></p>
+  </section>
+
+  <section class="kartu">
+    <h2>Tabel running time</h2>
+    <div class="tabel-wrap">
+      <table id="tabel">
+        <thead></thead>
+        <tbody><tr><td style="text-align:left;color:var(--redup)">Belum ada data. Klik “Jalankan”.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <div class="baris" style="justify-content:space-between;margin-bottom:8px">
+      <h2 style="margin:0">Grafik running time</h2>
+      <label><input type="checkbox" id="chkLog" checked> Skala log (sumbu Y)</label>
+    </div>
+    <div class="grafik"><canvas id="grafik"></canvas></div>
+    <p class="catatan">Pada skala log, pertumbuhan eksponensial O(2ⁿ) tampak sebagai garis lurus.</p>
+  </section>
+
+  <section class="kartu">
+    <h2>Estimasi untuk n besar <span class="label-estimasi">ESTIMASI, bukan hasil ukur</span></h2>
+    <p class="catatan" id="infoEstimasi">Jalankan pengukuran dulu (disarankan n akhir ≥ 15).</p>
+    <div class="tabel-wrap">
+      <table id="tabelEstimasi"><thead></thead><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+
+<script src="chart.umd.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const inpAwal = $('inpAwal'), inpAkhir = $('inpAkhir'), inpStep = $('inpStep');
+  const btn = $('btn'), pesan = $('pesan'), chkLog = $('chkLog'), perk = $('perkiraan');
+  const BATAS = 35;
+  const N_ESTIMASI = [40, 50, 64, 100, 1000];
+  let chart = null, dataTerakhir = null, metodeTerakhir = null;
+  let detikPerLangkah = 8e-9; // dugaan awal; diperbarui dari hasil pengukuran
+
+  // ==HELPER-AWAL==
+  function sup(angka) {
+    const peta = { '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','-':'⁻' };
+    return String(angka).split('').map(c => peta[c]).join('');
+  }
+  // 4,2 × 10²⁹ untuk bilangan sangat besar
+  function sci(x) {
+    const e = Math.floor(Math.log10(x));
+    const m = x / Math.pow(10, e);
+    return m.toFixed(1).replace('.', ',') + ' × 10' + sup(e);
+  }
+  // 2^n − 1 persis (BigInt); disingkat bila terlalu panjang
+  function fmtLangkah(n) {
+    const s = (2n ** BigInt(n) - 1n).toString();
+    if (s.length <= 15) return Number(s).toLocaleString('id-ID');
+    return s[0] + ',' + s.slice(1, 3) + ' × 10' + sup(s.length - 1);
+  }
+  function fmtDurasi(msv) {
+    const detik = msv / 1000;
+    if (detik < 1) return msv.toFixed(1).replace('.', ',') + ' ms';
+    if (detik < 60) return detik.toFixed(1).replace('.', ',') + ' detik';
+    const menit = detik / 60;
+    if (menit < 60) return menit.toFixed(1).replace('.', ',') + ' menit';
+    const jam = menit / 60;
+    if (jam < 24) return jam.toFixed(1).replace('.', ',') + ' jam';
+    const hari = jam / 24;
+    if (hari < 365) return hari.toFixed(1).replace('.', ',') + ' hari';
+    const tahun = hari / 365.25;
+    let teks = tahun < 1e6 ? tahun.toLocaleString('id-ID', { maximumFractionDigits: 1 }) : sci(tahun);
+    teks += ' tahun';
+    if (tahun > 1.38e10) teks += ' (melebihi umur alam semesta)';
+    return teks;
+  }
+  // pembagian aman: tampilkan '-' kalau hasilnya tidak bisa dihitung
+  function bagi(a, b) { const v = a / b; return (isFinite(v) && b > 0) ? v.toFixed(2) : '-'; }
+  function ms(v) { return v < 0.001 ? v.toFixed(6) : v < 1 ? v.toFixed(4) : v.toFixed(3); }
+  // ==HELPER-AKHIR==
+
+  function bacaInput() {
+    return { awal: parseInt(inpAwal.value, 10), akhir: parseInt(inpAkhir.value, 10),
+             step: parseInt(inpStep.value, 10),
+             metode: document.querySelector('input[name=metode]:checked').value };
+  }
+  function valid(p) { return p.awal >= 1 && p.akhir <= BATAS && p.awal <= p.akhir && p.step >= 1; }
+
+  function perkiraanDetik(p) {
+    let total = 0;
+    for (let n = p.awal; n <= p.akhir; n += p.step) total += Math.pow(2, n);
+    return total * detikPerLangkah * (p.metode === 'keduanya' ? 2 : 1) + 0.3;
+  }
+  function updatePerkiraan() {
+    const p = bacaInput();
+    perk.classList.remove('lama');
+    if (!valid(p)) { perk.textContent = 'Syarat: 1 ≤ n awal ≤ n akhir ≤ ' + BATAS + ', kelipatan ≥ 1.'; return; }
+    const dtk = perkiraanDetik(p);
+    let teks = 'Perkiraan lama pengukuran: ± ' + fmtDurasi(dtk * 1000) + '.';
+    if (dtk > 60) { teks += ' Cukup lama; untuk demo disarankan n akhir ≤ 30.'; perk.classList.add('lama'); }
+    perk.textContent = teks;
+  }
+  [inpAwal, inpAkhir, inpStep].forEach(el => el.addEventListener('input', updatePerkiraan));
+  document.querySelectorAll('input[name=metode]').forEach(el => el.addEventListener('change', updatePerkiraan));
+  chkLog.addEventListener('change', () => { if (dataTerakhir) gambarGrafik(dataTerakhir, metodeTerakhir); });
+  btn.addEventListener('click', jalankan);
+
+  function setRentang(awal, akhir, step) {
+    inpAwal.value = awal; inpAkhir.value = Math.min(akhir, BATAS); inpStep.value = step;
+    updatePerkiraan();
+  }
+
+  // Membaca data/amazon_delivery.csv di browser, lalu menghitung jumlah nilai unik
+  // pada kolom Area, Weather, dan Category. Jumlah itu dipakai sebagai n.
+  const FILE_DATASET = 'data/amazon_delivery.csv';
+  const KOLOM_SKALA = [['Kecil', 'Area'], ['Sedang', 'Weather'], ['Besar', 'Category']];
+
+  async function muatDataset() {
+    const box = $('presetBox'), info = $('infoDataset');
+    box.innerHTML = '';
+    try {
+      const res = await fetch(FILE_DATASET);
+      if (!res.ok) throw new Error('file ' + FILE_DATASET + ' tidak ditemukan');
+      const baris = (await res.text()).split(/\r?\n/).filter(b => b.length > 0);
+      const header = baris[0].split(',').map(x => x.trim());
+
+      const skala = KOLOM_SKALA.map(([label, kolom]) => {
+        const idx = header.indexOf(kolom);
+        if (idx === -1) throw new Error('kolom ' + kolom + ' tidak ada di dataset');
+        const unik = new Set();
+        for (let i = 1; i < baris.length; i++) {
+          const v = (baris[i].split(',')[idx] || '').trim();
+          if (v !== '' && v !== 'NaN') unik.add(v);
+        }
+        return { label: label, kolom: kolom, n: unik.size, nilai: Array.from(unik) };
+      });
+
+      skala.forEach(s => {
+        const b = document.createElement('button');
+        b.className = 'preset';
+        b.textContent = s.label + ' (n=' + s.n + ', kolom ' + s.kolom + ')';
+        b.title = s.nilai.join(', ');
+        b.addEventListener('click', () => setRentang(1, s.n, 1));
+        box.appendChild(b);
+      });
+      const uji = document.createElement('button');
+      uji.className = 'preset';
+      uji.textContent = 'Uji skala (5, 10, …, 30)';
+      uji.addEventListener('click', () => setRentang(5, 30, 5));
+      box.appendChild(uji);
+      const besar = skala[skala.length - 1];
+      info.textContent = 'Sumber: ' + FILE_DATASET + ' (' + (baris.length - 1).toLocaleString('id-ID') + ' baris). ' +
+        'Asumsi: setiap nilai unik pada satu kolom dianggap satu level rak, sehingga n = jumlah nilai unik kolom tersebut. ' +
+        besar.label + ' = ' + besar.nilai.join(', ') + '.';
+    } catch (e) {
+      box.innerHTML = '<span class="catatan">Dataset tidak bisa dibaca (' + e.message + '). Isi n secara manual.</span>';
+    }
+  }
+
+  async function jalankan() {
+    const p = bacaInput();
+    if (!valid(p)) { pesan.textContent = 'Periksa input: 1 ≤ n awal ≤ n akhir ≤ ' + BATAS + ', kelipatan ≥ 1.'; return; }
+    const dtk = perkiraanDetik(p);
+    if (dtk > 120 && !confirm('Perkiraan lama pengukuran ± ' + fmtDurasi(dtk * 1000) + '. Lanjutkan?')) return;
+
+    btn.disabled = true;
+    pesan.textContent = 'Mengukur… (perkiraan ± ' + fmtDurasi(dtk * 1000) + ')';
+    try {
+      const url = '/api/ukur?awal=' + p.awal + '&akhir=' + p.akhir + '&step=' + p.step + '&metode=' + p.metode;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(await res.text());
+      const mentah = await res.json();
+      // server mengirim total nanodetik dari semua pengulangan; ubah ke ms per satu kali jalan
+      const data = mentah.map(d => ({
+        n: d.n, langkah: d.langkah, benar: d.benar === 1,
+        rekursif_ms: d.rek_ns / d.ulang / 1e6,
+        iteratif_ms: d.iter_ns / d.ulang / 1e6
+      }));
+      dataTerakhir = data; metodeTerakhir = p.metode;
+      perbaruiKonstanta(data, p.metode);
+      gambarTabel(data, p.metode);
+      gambarGrafik(data, p.metode);
+      gambarEstimasi(data, p.metode);
+      pesan.textContent = 'Selesai.';
+      updatePerkiraan();
+    } catch (e) {
+      pesan.textContent = 'Gagal: ' + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // waktu per langkah dari n terbesar yang baru diukur (hanya bila n cukup besar)
+  function konstanta(data, metode) {
+    const last = data[data.length - 1];
+    return {
+      n: last.n,
+      rek: metode !== 'iteratif' ? last.rekursif_ms / last.langkah : null,
+      iter: metode !== 'rekursif' ? last.iteratif_ms / last.langkah : null
+    };
+  }
+  function perbaruiKonstanta(data, metode) {
+    const k = konstanta(data, metode);
+    if (k.n < 15) return;
+    const v = [k.rek, k.iter].filter(x => x !== null);
+    detikPerLangkah = (v.reduce((a, b) => a + b, 0) / v.length) / 1000;
+  }
+
+  function sel(tr, teks) { const td = document.createElement('td'); td.textContent = teks; tr.appendChild(td); }
+  function kepala(thead, kolom) {
+    thead.innerHTML = '';
+    const tr = document.createElement('tr');
+    kolom.forEach(k => { const th = document.createElement('th'); th.textContent = k; tr.appendChild(th); });
+    thead.appendChild(tr);
+  }
+
+  function gambarTabel(data, metode) {
+    const rek = metode !== 'iteratif', iter = metode !== 'rekursif';
+    const kolom = ['n', 'Langkah (2ⁿ−1)'];
+    if (rek) kolom.push('Rekursif (ms)');
+    if (iter) kolom.push('Iteratif (ms)');
+    if (rek && iter) kolom.push('Rasio rek/iter');
+    kolom.push('Pertumbuhan vs baris sebelumnya', 'Teori ×2^Δn', 'Benar');
+    kepala(document.querySelector('#tabel thead'), kolom);
+
+    const tbody = document.querySelector('#tabel tbody');
+    tbody.innerHTML = '';
+    const kunci = rek ? 'rekursif_ms' : 'iteratif_ms';
+    data.forEach((d, i) => {
+      const tr = document.createElement('tr');
+      sel(tr, d.n); sel(tr, d.langkah.toLocaleString('id-ID'));
+      if (rek) sel(tr, ms(d.rekursif_ms));
+      if (iter) sel(tr, ms(d.iteratif_ms));
+      if (rek && iter) sel(tr, bagi(d.rekursif_ms, d.iteratif_ms));
+      sel(tr, i === 0 ? '-' : bagi(d[kunci], data[i - 1][kunci]));
+      sel(tr, i === 0 ? '-' : Math.pow(2, d.n - data[i - 1].n).toLocaleString('id-ID'));
+      sel(tr, d.benar ? '✓' : '✗');
+      tbody.appendChild(tr);
+    });
+  }
+
+  function gambarEstimasi(data, metode) {
+    const k = konstanta(data, metode);
+    const rek = metode !== 'iteratif', iter = metode !== 'rekursif';
+    const info = $('infoEstimasi'), thead = document.querySelector('#tabelEstimasi thead'), tbody = document.querySelector('#tabelEstimasi tbody');
+    tbody.innerHTML = ''; thead.innerHTML = '';
+    if (k.n < 15) { info.textContent = 'Ukur dengan n akhir ≥ 15 agar estimasi bermakna (n kecil terlalu dipengaruhi overhead).'; return; }
+    info.textContent = 'Dihitung dari waktu per langkah pada n = ' + k.n + ' yang baru diukur, dengan anggapan waktu per langkah tetap. ' +
+      'Jumlah langkah 2ⁿ−1 dihitung persis; waktunya hanya perkiraan.';
+    const kolom = ['n', 'Langkah (2ⁿ−1)'];
+    if (rek) kolom.push('Estimasi rekursif');
+    if (iter) kolom.push('Estimasi iteratif');
+    kepala(thead, kolom);
+    N_ESTIMASI.forEach(n => {
+      const tr = document.createElement('tr');
+      sel(tr, n); sel(tr, fmtLangkah(n));
+      if (rek) sel(tr, fmtDurasi(k.rek * Math.pow(2, n)));
+      if (iter) sel(tr, fmtDurasi(k.iter * Math.pow(2, n)));
+      tbody.appendChild(tr);
+    });
+  }
+
+  function gambarGrafik(data, metode) {
+    const css = getComputedStyle(document.documentElement);
+    const w = { teks: css.getPropertyValue('--redup').trim(), garis: css.getPropertyValue('--garis').trim(),
+                rek: css.getPropertyValue('--rek').trim(), iter: css.getPropertyValue('--iter').trim() };
+    const dataset = [];
+    if (metode !== 'iteratif')
+      dataset.push({ label: 'Rekursif', data: data.map(d => d.rekursif_ms), borderColor: w.rek, backgroundColor: w.rek, tension: 0.2, pointRadius: 3 });
+    if (metode !== 'rekursif')
+      dataset.push({ label: 'Iteratif', data: data.map(d => d.iteratif_ms), borderColor: w.iter, backgroundColor: w.iter, tension: 0.2, pointRadius: 3 });
+
+    if (chart) chart.destroy();
+    chart = new Chart($('grafik'), {
+      type: 'line',
+      data: { labels: data.map(d => d.n), datasets: dataset },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: { legend: { labels: { color: w.teks } } },
+        scales: {
+          x: { title: { display: true, text: 'n (jumlah piringan)', color: w.teks }, ticks: { color: w.teks }, grid: { color: w.garis } },
+          y: { type: chkLog.checked ? 'logarithmic' : 'linear',
+               title: { display: true, text: 'Waktu (ms)', color: w.teks }, ticks: { color: w.teks }, grid: { color: w.garis } }
+        }
+      }
+    });
+  }
+
+  muatDataset();
+  updatePerkiraan();
+</script>
+</body>
+</html>
